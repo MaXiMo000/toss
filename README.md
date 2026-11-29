@@ -1,0 +1,98 @@
+# Toss
+
+Throw photos and files between your own devices. Open Toss on a phone, tablet
+or computer, connect them once, then flick a print toward a device and it lands
+on that screen. Nothing to install, and everything is end-to-end encrypted.
+
+## Features
+
+- **Flick to send.** Picked files become prints in your hand. Drag one, flick it
+  toward a device and it flies into that device's screen. The device you point
+  at lights up before you let go. Tap a device to send your whole hand.
+- **Prints that arrive.** Incoming prints shoot out of the sender's screen and
+  slide to a stop, developing from grey to sharp as the bytes arrive. Tap one to
+  view it full size, then save it to the gallery (phones) or Downloads (computers).
+- **Any file, any size up to 4 GB.** Photos and videos get real-shape previews.
+  Other files show their type.
+- **Works on old and new devices.** Android Chrome 64+, iOS/iPadOS 13+, and
+  current desktop browsers. Weak devices switch to a lighter rendering mode
+  automatically. Light and dark themes follow the system setting.
+- **Two ways to connect.** Scan the QR code with the other device's camera, or
+  type a 6-digit code that the first device must approve.
+- **Fast when possible, reliable always.** Devices talk directly over WebRTC
+  when the network allows it, and fall back to an encrypted relay through the
+  server when it doesn't. Lost chunks are re-sent automatically.
+
+## How it works
+
+A group of devices shares a random 256-bit secret. It travels only in the
+part of the invite link after `#`, which browsers never send to servers, or
+inside an encrypted ECDH handover when you join by code. Every message and
+file chunk is sealed with AES-256-GCM on the device. The server only sees an
+opaque group id and encrypted bytes, and stores nothing.
+
+## Project layout
+
+```
+server/        Node server: static files, security headers, WebSocket relay
+  main.ts      entry point
+  config.ts    environment settings
+  http.ts      static files and /health, /config
+  relay.ts     rooms, join codes, frame forwarding, abuse limits
+  limits.ts    rate and connection limiters
+shared/        wire protocol shared by server and browser
+web/           the browser app (Vite)
+  src/crypto.ts     group secrets, AES-GCM, ECDH code handover
+  src/link.ts       WebSocket to the relay with reconnects
+  src/direct.ts     WebRTC data channels
+  src/transfer.ts   chunked, flow-controlled transfers
+  src/session.ts    devices in the group and their messages
+  src/device.ts     device name, kind and saved group
+  src/ui/           desk, prints, devices, invite, viewer
+test/          node:test suites for the relay, transfers and crypto
+```
+
+## Setup
+
+Requires Node.js 24 or newer.
+
+```bash
+npm install
+npm run dev        # app on http://localhost:5190, relay on :8790
+```
+
+To try two devices locally, open the app in two browser tabs.
+
+## Configuration
+
+Copy `.env.example` to `.env`. All settings are optional locally.
+
+| Variable | Purpose |
+| --- | --- |
+| `PORT` | Port to listen on (default 8790) |
+| `ORIGIN` | Allowed page origin(s) for WebSocket connections, comma separated |
+| `TRUST_PROXY` | Number of reverse proxies in front of the server |
+| `ICE_SERVERS` | JSON array of STUN/TURN servers for direct links |
+
+The app needs HTTPS outside `localhost`, because browsers only allow the
+encryption APIs on secure pages.
+
+## Deploy on Render
+
+1. Push this repository to GitHub.
+2. In Render, choose **New → Blueprint** and pick the repository. `render.yaml`
+   creates a Docker web service with a health check.
+3. Open the service URL. Set `ORIGIN` if you add a custom domain.
+
+The relay keeps its state in memory, so run a single instance.
+
+## Tests
+
+```bash
+npm test           # relay, transfer engine and crypto
+npm run typecheck
+```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,0 +1,19 @@
+# Render Blueprint: New → Blueprint → pick this repo. See README "Deploy on Render".
+services:
+  - type: web
+    name: toss
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # Render puts the app behind one proxy; trust it for client addresses.
+      - key: TRUST_PROXY
+        value: "1"
+      # ORIGIN defaults to the service's onrender.com URL. Set it when you add a custom domain.
+      - key: ORIGIN
+        sync: false
+      # Optional JSON list of STUN/TURN servers for direct device-to-device links.
+      - key: ICE_SERVERS
+        sync: false

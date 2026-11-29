@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#e8e8e6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#1b1b1d" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Throw photos and files between your phone, tablet and computer. Encrypted end to end, nothing to install.">
+  <title>Toss</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+</head>
+<body>
+  <header class="top">
+    <span class="mark" aria-hidden="true">toss</span>
+    <label class="me">
+      <span class="sr">This device's name</span>
+      <input class="me-name" maxlength="32" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="add" type="button" aria-label="Add a device"><span class="add-icon"></span><span class="add-text">Add device</span></button>
+  </header>
+  <p class="status" role="status" hidden>Offline. Reconnecting…</p>
+
+  <main class="stage alone">
+    <h1 class="sr">Toss</h1>
+    <div class="devices"></div>
+    <div class="cards"></div>
+
+    <div class="hand-ui">
+      <button class="pick" type="button">
+        <span class="pick-plus" aria-hidden="true"></span>
+        <span class="pick-title">Choose photos or files</span>
+        <span class="pick-sub">or drop them here</span>
+      </button>
+      <p class="hint" aria-live="polite"></p>
+      <div class="hand-actions">
+        <button class="more" type="button">Add more</button>
+        <button class="clear" type="button">Put back</button>
+      </div>
+    </div>
+    <input class="file" type="file" multiple hidden>
+  </main>
+
+  <section class="invite" hidden aria-labelledby="invite-title">
+    <div class="print">
+      <div class="side front">
+        <h2 id="invite-title">Add a device</h2>
+        <div class="qr"></div>
+        <p class="lead">Point your other device's camera at this code.</p>
+        <p class="or">Or open <b class="host"></b> on it, tap “I have a code”, and enter</p>
+        <p class="code" aria-live="polite">··· ···</p>
+        <div class="row">
+          <button class="enter" type="button">I have a code</button>
+          <button class="copy quiet" type="button">Copy link</button>
+        </div>
+        <button class="reset link-btn" type="button">Disconnect this device</button>
+      </div>
+      <form class="side back-side" novalidate>
+        <h2>Enter the code</h2>
+        <p class="lead">You'll find it on the device you want to connect to.</p>
+        <input class="code-in" inputmode="numeric" pattern="[0-9 ]*" autocomplete="one-time-code" maxlength="7" placeholder="000 000" aria-label="6-digit code">
+        <p class="err" role="alert"></p>
+        <div class="row">
+          <button type="submit">Join</button>
+          <button class="back quiet" type="button">Back</button>
+        </div>
+      </form>
+    </div>
+    <button class="close" type="button" aria-label="Close"></button>
+  </section>
+
+  <section class="knock" hidden role="alertdialog" aria-labelledby="knock-title" aria-describedby="knock-desc">
+    <div class="print small">
+      <h2 id="knock-title">Let <span class="who"></span> connect?</h2>
+      <p id="knock-desc" class="lead">It will see your devices here and can send files to them. Only allow devices you own or trust.</p>
+      <div class="row">
+        <button class="allow" type="button">Allow</button>
+        <button class="deny quiet" type="button">Don't allow</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="viewer" hidden role="dialog" aria-modal="true" aria-label="Received file">
+    <div class="media"></div>
+    <div class="view-bar">
+      <div class="meta"><span class="name"></span><span class="size"></span></div>
+      <div class="view-actions">
+        <button class="prev quiet icon" type="button" aria-label="Previous file"></button>
+        <button class="next quiet icon" type="button" aria-label="Next file"></button>
+        <button class="save-all quiet" type="button">Save all</button>
+        <button class="save" type="button">Save</button>
+      </div>
+    </div>
+    <button class="close" type="button" aria-label="Close"></button>
+  </section>
+
+  <noscript><p class="noscript">Toss needs JavaScript to move files between your devices.</p></noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

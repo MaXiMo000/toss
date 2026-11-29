@@ -1,0 +1,10 @@
+{
+  "name": "Toss",
+  "short_name": "Toss",
+  "description": "Throw photos and files between your devices.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#e6e6e3",
+  "theme_color": "#151517",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -18,8 +18,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.PORT ?? 8790)
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new ConfigError('PORT must be a port number')
 
-  // Render sets RENDER_EXTERNAL_URL to the service's public URL.
-  const originList = env.ORIGIN ?? env.RENDER_EXTERNAL_URL ?? ''
+  // Render sets RENDER_EXTERNAL_URL to the service's public URL; a blank ORIGIN falls back to it.
+  const originList = env.ORIGIN || env.RENDER_EXTERNAL_URL || ''
   const origins = originList.split(',').map((o) => o.trim().replace(/\/$/, '')).filter(Boolean)
   for (const o of origins) if (!/^https?:\/\/[^/]+$/.test(o)) throw new ConfigError(`ORIGIN entry is not an origin: ${o}`)
 

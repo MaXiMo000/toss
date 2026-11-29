@@ -49,7 +49,7 @@ web/           the browser app (Vite)
   src/session.ts    devices in the group and their messages
   src/device.ts     device name, kind and saved group
   src/ui/           desk, prints, devices, invite, viewer
-test/          node:test suites for the relay, transfers and crypto
+test/          node:test suites for the relay, transfers, crypto and config
 ```
 
 ## Setup
@@ -95,7 +95,7 @@ takes a little longer to load; a paid instance stays awake.
 ## Tests
 
 ```bash
-npm test           # relay, transfer engine and crypto
+npm test           # relay, transfer engine, crypto and config
 npm run typecheck
 ```
 

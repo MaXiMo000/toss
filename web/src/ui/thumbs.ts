@@ -1,6 +1,6 @@
 // Small JPEG previews: sent with the offer so the card shows the real
 // picture, at its real shape, while the bytes are still in the air.
-import type { Preview } from '../transfer.ts'
+import { NOTE_PREVIEW, type Preview } from '../transfer.ts'
 
 const MAX = 420
 
@@ -23,6 +23,8 @@ function withTimeout<T>(p: Promise<T>, ms: number) {
 }
 
 export function thumbnail(file: File): Promise<Preview | undefined> {
+  // Short text files travel with their words visible on the card.
+  if (isNote(file)) return new Response(file).text().then((t) => ({ note: t.slice(0, NOTE_PREVIEW) }), () => undefined)
   const url = URL.createObjectURL(file)
   const done = (v: Preview | undefined) => { URL.revokeObjectURL(url); return v }
   if (file.type.startsWith('image/')) {
@@ -57,3 +59,10 @@ export function sizeText(n: number) {
   if (n < 1024 ** 3) return `${(n / 1024 ** 2).toFixed(n < 10 * 1024 ** 2 ? 1 : 0)} MB`
   return `${(n / 1024 ** 3).toFixed(1)} GB`
 }
+
+/** Plain text small enough to read on a card: notes, copied links, .txt and .md files. */
+export const isNote = (f: { type: string; name: string; size: number }) =>
+  f.size <= 256 * 1024 && (f.type.startsWith('text/plain') || /\.(txt|md)$/i.test(f.name))
+
+/** The first web address in a piece of text, if any. */
+export const linkIn = (text: string) => /https?:\/\/[^\s<>"']+/i.exec(text)?.[0]

@@ -2,11 +2,12 @@
 import '@fontsource-variable/bricolage-grotesque/index.css'
 import './styles.css'
 import { Session } from './session.ts'
-import { MAX_FILE } from './transfer.ts'
-import { closeIcon, plusIcon } from './ui/icons.ts'
-import { Invite, KnockPrompt } from './ui/invite.ts'
+import { MAX_FILE, type Preview } from './transfer.ts'
+import { isMuted, setMuted, unlock } from './ui/feel.ts'
+import { closeIcon, plusIcon, soundOffIcon, soundOnIcon } from './ui/icons.ts'
+import { Invite, KnockPrompt, NoteSheet } from './ui/invite.ts'
 import { Stage, type HandItem } from './ui/stage.ts'
-import { thumbnail } from './ui/thumbs.ts'
+import { linkIn, thumbnail } from './ui/thumbs.ts'
 import { toast } from './ui/toast.ts'
 import { Viewer, type Received } from './ui/viewer.ts'
 
@@ -59,9 +60,10 @@ function start() {
 
   $('.add-icon').innerHTML = plusIcon
   $('.invite .close').innerHTML = closeIcon
+  const touch = matchMedia('(pointer: coarse)').matches
 
   const received: Received[] = []
-  const names = new Map<string, { name: string; peer: string }>()
+  const names = new Map<string, { name: string; peer: string; preview?: Preview }>()
   let invite: Invite
   let knocks: KnockPrompt
   let aloneTimer: ReturnType<typeof setTimeout> | undefined
@@ -85,12 +87,14 @@ function start() {
     knock: (k) => knocks.add(k),
     joined: (r) => invite.joined(r),
     incoming(from, offer) {
-      names.set(offer.tid, { name: offer.name, peer: from.name })
+      names.set(offer.tid, { name: offer.name, peer: from.name, preview: { thumb: offer.thumb, ratio: offer.ratio, note: offer.note } })
       stage.arrive(offer.tid, from, offer)
     },
+    hand: (from, phase, atMe) => stage.peerHand(from, phase, atMe),
     progress: (tid, done, total) => stage.progress(tid, done, total),
     received(tid, file) {
-      received.push({ tid, file, from: names.get(tid)?.peer ?? 'another device' })
+      const n = names.get(tid)
+      received.push({ tid, file, from: n?.peer ?? 'another device', preview: n?.preview })
       names.delete(tid)
       stage.received(tid)
     },
@@ -108,29 +112,51 @@ function start() {
     },
   })
 
+  const forget = (tid: string) => {
+    const i = received.findIndex((r) => r.tid === tid)
+    if (i >= 0) received.splice(i, 1)
+  }
+
   const stage = new Stage($('.stage'), {
     thrown(peer, item, fling) {
       const tid = session.send(peer.id, item.file, fling, item.preview)
       names.set(tid, { name: item.file.name, peer: peer.name })
       return tid
     },
+    forward(peer, tid, fling) {
+      const r = received.find((x) => x.tid === tid)
+      if (!r) return undefined
+      const next = session.send(peer.id, r.file, fling, r.preview)
+      names.set(next, { name: r.file.name, peer: peer.name })
+      return next
+    },
+    discard: forget,
     open: (tid) => viewer.show(tid),
-    noDevices: () => { invite.show(false); toast('Add a device first, then flick prints toward it.') },
-    handChanged: (n) => { handCount = n; updateHint() },
+    noDevices: () => { invite.show(false); toast('Add a device first, then throw prints at it.') },
+    changed(hand, table) {
+      handCount = hand
+      $('.clear-table').hidden = table === 0
+      updateHint()
+    },
+    hand: (phase, at) => session.hand(phase, at),
   })
 
   invite = new Invite($('.invite'), session)
   knocks = new KnockPrompt($('.knock'), session)
-  const viewer = new Viewer($('.viewer'), received, session.me.kind === 'phone' || session.me.kind === 'tablet')
+  const viewer = new Viewer($('.viewer'), received, session.me.kind === 'phone' || session.me.kind === 'tablet', (tid) => {
+    forget(tid)
+    stage.remove(tid)
+  })
 
   function updateHint() {
     const peers = session.list()
     const n = handCount
     const hint = $('.hint')
+    const to = peers.length === 1 ? ` to ${peers[0]!.name}` : ''
     if (!n) hint.textContent = ''
     else if (!peers.length) hint.textContent = 'Add a device to send these'
-    else if (peers.length === 1) hint.textContent = `Flick up to send to ${peers[0]!.name}, or tap it to send ${n > 1 ? `all ${n}` : 'this'}`
-    else hint.textContent = `Flick toward a device, or tap one to send ${n > 1 ? `all ${n}` : 'this'}`
+    else if (touch) hint.textContent = `Throw it${to}, or hold it and swing your phone`
+    else hint.textContent = `Throw it${to}, or drag it onto a device`
   }
 
   // ---- picking files ----
@@ -140,6 +166,10 @@ function start() {
   $('.pick').addEventListener('click', pick)
   $('.more').addEventListener('click', pick)
   $('.clear').addEventListener('click', () => stage.clearHand())
+  $('.clear-table').addEventListener('click', () => {
+    stage.clearTable()
+    received.length = 0
+  })
   input.addEventListener('change', () => {
     void addFiles([...(input.files ?? [])])
     input.value = ''
@@ -158,26 +188,44 @@ function start() {
     return queue
   }
 
+  // ---- notes and links ----
+
+  const notes = new NoteSheet($('.note-sheet'), (text) => void addFiles([noteFile(text)]))
+  $('.write').addEventListener('click', () => notes.show())
+
+  // ---- files and text from outside the page ----
+
   const stageEl = $('.stage')
+  const hasFiles = (e: DragEvent) => Array.prototype.indexOf.call(e.dataTransfer?.types ?? [], 'Files') >= 0
   addEventListener('dragover', (e) => {
-    if (Array.prototype.indexOf.call(e.dataTransfer?.types ?? [], 'Files') < 0) return
+    if (!hasFiles(e)) return
     e.preventDefault()
     stageEl.classList.add('dropping')
+    stage.hover(stage.deviceAt(e.clientX, e.clientY))
   })
-  addEventListener('dragleave', (e) => { if (!e.relatedTarget) stageEl.classList.remove('dropping') })
+  addEventListener('dragleave', (e) => {
+    if (e.relatedTarget) return
+    stageEl.classList.remove('dropping')
+    stage.hover(undefined)
+  })
   addEventListener('drop', (e) => {
     stageEl.classList.remove('dropping')
+    stage.hover(undefined)
     if (!e.dataTransfer?.files.length) return
     e.preventDefault()
-    void addFiles([...e.dataTransfer.files])
+    // Dropped straight onto a device: send right away.
+    const target = stage.deviceAt(e.clientX, e.clientY)
+    void addFiles([...e.dataTransfer.files]).then(() => { if (target) stage.sendHandTo(target) })
   })
   addEventListener('paste', (e) => {
     if ((e.target as HTMLElement).closest('input, textarea')) return
     const files = [...(e.clipboardData?.files ?? [])]
+    const text = e.clipboardData?.getData('text/plain')?.trim()
     if (files.length) void addFiles(files)
+    else if (text) void addFiles([noteFile(text)])
   })
 
-  // ---- this device's name ----
+  // ---- this device ----
 
   const nameIn = $<HTMLInputElement>('.me-name')
   nameIn.value = session.me.name
@@ -189,11 +237,28 @@ function start() {
   nameIn.addEventListener('change', commit)
   nameIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') nameIn.blur() })
 
+  const soundBtn = $<HTMLButtonElement>('.sound')
+  const showSound = () => {
+    soundBtn.innerHTML = isMuted() ? soundOffIcon : soundOnIcon
+    soundBtn.setAttribute('aria-label', isMuted() ? 'Turn sounds on' : 'Turn sounds off')
+    soundBtn.setAttribute('aria-pressed', String(!isMuted()))
+  }
+  soundBtn.addEventListener('click', () => { setMuted(!isMuted()); unlock(); showSound() })
+  showSound()
+
   $('.add').addEventListener('click', () => invite.show(session.list().length > 0))
 
   void session.start().then(() => {
     if (!session.list().length) invite.show(false)
   })
+}
+
+/** Text becomes a small .txt file named after its first words. */
+function noteFile(text: string) {
+  const link = linkIn(text)
+  // A bare link is named after its site; anything else after its first line.
+  const first = (link && text.trim() === link ? /^https?:\/\/([^/?#]+)/i.exec(link)![1]! : text.split('\n')[0]!).replace(/[^\w .-]+/g, ' ').trim().slice(0, 32) || 'Note'
+  return new File([text], `${first}.txt`, { type: 'text/plain' })
 }
 
 if (unsupported()) {

@@ -6,9 +6,21 @@ on that screen. Nothing to install, and everything is end-to-end encrypted.
 
 ## Features
 
-- **Flick to send.** Picked files become prints in your hand. Drag one, flick it
-  toward a device and it flies into that device's screen. The device you point
-  at lights up before you let go. Tap a device to send your whole hand.
+- **Flick to send.** Picked files become prints in your hand. Flick one toward
+  a device, or drag it onto the device, and it flies into that device's screen.
+  The device you point at lights up before you let go. Tap a device to send your
+  whole hand, or drop files from your computer straight onto a device.
+- **Throw with your phone.** Hold a print and swing the phone toward the other
+  device, like throwing a card. (iPhone asks for motion access once.)
+- **Live hands.** When someone lifts a print on another device, you see it
+  peeking out of that device on your screen, and your screen glows when it's
+  aimed at you.
+- **Notes and links.** Paste text or a link, or write a note: it becomes a
+  yellow note print you can throw. The receiver can copy it or open the link.
+- **A real table.** Received prints can be moved around, thrown on to another
+  device, or flicked off the edge to remove them. Clear the whole table at once.
+- **Feel.** Soft paper sounds and phone vibration on throws and landings, with
+  a mute button. Transfer speed shows under the device while sending.
 - **Prints that arrive.** Incoming prints shoot out of the sender's screen and
   slide to a stop, developing from grey to sharp as the bytes arrive. Tap one to
   view it full size, then save it to the gallery (phones) or Downloads (computers).
@@ -50,7 +62,7 @@ web/           the browser app (Vite)
   src/transfer.ts   chunked, flow-controlled transfers
   src/session.ts    devices in the group and their messages
   src/device.ts     device name, kind and saved group
-  src/ui/           desk, prints, devices, invite, viewer
+  src/ui/           desk, prints, devices, invite, viewer, sound, phone swing
 test/          node:test suites for the relay, transfers, crypto, config and HTTP
 ```
 

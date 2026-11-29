@@ -31,6 +31,7 @@
       <span class="sr">This device's name</span>
       <input class="me-name" maxlength="32" autocomplete="off" spellcheck="false">
     </label>
+    <button class="sound icon-btn" type="button"></button>
     <button class="add" type="button" aria-label="Add a device"><span class="add-icon"></span><span class="add-text">Add device</span></button>
   </header>
   <p class="status" role="status" hidden>Offline. Reconnecting…</p>
@@ -48,8 +49,10 @@
       </button>
       <p class="hint" aria-live="polite"></p>
       <div class="hand-actions">
-        <button class="more" type="button">Add more</button>
-        <button class="clear" type="button">Put back</button>
+        <button class="more in-hand" type="button">Add more</button>
+        <button class="clear in-hand" type="button">Put back</button>
+        <button class="write" type="button">Write a note</button>
+        <button class="clear-table" type="button" hidden>Clear table</button>
       </div>
     </div>
     <input class="file" type="file" multiple hidden>
@@ -94,6 +97,18 @@
     </div>
   </section>
 
+  <section class="note-sheet" hidden role="dialog" aria-modal="true" aria-labelledby="note-title">
+    <form class="print small" novalidate>
+      <h2 id="note-title">Write a note</h2>
+      <p class="lead">Type anything or paste a link. It becomes a print you can throw.</p>
+      <textarea maxlength="20000" rows="5" aria-labelledby="note-title" placeholder="Wi-Fi password, an address, a link…"></textarea>
+      <div class="row">
+        <button type="submit">Add to hand</button>
+        <button class="cancel quiet" type="button">Cancel</button>
+      </div>
+    </form>
+  </section>
+
   <section class="viewer" hidden role="dialog" aria-modal="true" aria-label="Received file">
     <div class="media"></div>
     <div class="view-bar">
@@ -101,7 +116,10 @@
       <div class="view-actions">
         <button class="prev quiet icon" type="button" aria-label="Previous file"></button>
         <button class="next quiet icon" type="button" aria-label="Next file"></button>
+        <button class="remove quiet" type="button">Remove</button>
         <button class="save-all quiet" type="button">Save all</button>
+        <button class="copy quiet" type="button" hidden>Copy</button>
+        <a class="open-link button-like quiet" hidden target="_blank" rel="noopener noreferrer">Open link</a>
         <button class="save" type="button">Save</button>
       </div>
     </div>

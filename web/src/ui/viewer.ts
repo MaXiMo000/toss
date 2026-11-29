@@ -2,10 +2,11 @@
 // the share sheet on phones (so photos can go straight to the gallery),
 // a normal download elsewhere.
 import { closeIcon, leftIcon, rightIcon } from './icons.ts'
-import { extOf, sizeText } from './thumbs.ts'
+import type { Preview } from '../transfer.ts'
+import { extOf, isNote, linkIn, sizeText } from './thumbs.ts'
 import { toast } from './toast.ts'
 
-export interface Received { tid: string; file: File; from: string }
+export interface Received { tid: string; file: File; from: string; preview?: Preview }
 
 const $ = <T extends HTMLElement>(root: ParentNode, sel: string) => root.querySelector(sel) as T
 
@@ -16,11 +17,13 @@ export class Viewer {
   private index = 0
   private url = ''
   private lastFocus?: Element | null
+  private readonly onRemove: (tid: string) => void
 
-  constructor(el: HTMLElement, list: Received[], mobile: boolean) {
+  constructor(el: HTMLElement, list: Received[], mobile: boolean, onRemove: (tid: string) => void) {
     this.el = el
     this.list = list
     this.mobile = mobile
+    this.onRemove = onRemove
     $(el, '.prev').innerHTML = leftIcon
     $(el, '.next').innerHTML = rightIcon
     $(el, '.close').innerHTML = closeIcon
@@ -29,6 +32,8 @@ export class Viewer {
     $(el, '.close').addEventListener('click', () => this.hide())
     $(el, '.save').addEventListener('click', () => void this.save([this.list[this.index]!.file]))
     $(el, '.save-all').addEventListener('click', () => void this.save(this.list.map((r) => r.file)))
+    $(el, '.remove').addEventListener('click', () => this.remove())
+    $(el, '.copy').addEventListener('click', () => void this.copy())
     el.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') this.hide()
       else if (e.key === 'ArrowLeft') this.go(-1)
@@ -79,7 +84,19 @@ export class Viewer {
     this.url = URL.createObjectURL(file)
     const type = file.type
     let node: HTMLElement
-    if (type.startsWith('image/')) {
+    if (isNote(file)) {
+      const paper = document.createElement('div')
+      paper.className = 'note-view'
+      paper.textContent = '…'
+      void new Response(file).text().then((t) => {
+        paper.textContent = t
+        const link = linkIn(t)
+        const open = $<HTMLAnchorElement>(this.el, '.open-link')
+        open.hidden = !link
+        if (link) open.href = link
+      })
+      node = paper
+    } else if (type.startsWith('image/')) {
       const img = document.createElement('img')
       img.src = this.url
       img.alt = file.name
@@ -98,10 +115,32 @@ export class Viewer {
     media.appendChild(node)
     $(this.el, '.name').textContent = file.name
     $(this.el, '.size').textContent = `${sizeText(file.size)}, from ${from}`
+    $(this.el, '.copy').hidden = !isNote(file)
+    $(this.el, '.open-link').hidden = true
     const many = this.list.length > 1
     $(this.el, '.prev').hidden = $(this.el, '.next').hidden = !many
     $(this.el, '.save-all').hidden = !many
     $(this.el, '.save-all').textContent = `Save all ${this.list.length}`
+  }
+
+  /** Takes the open file off the table and shows the next one, or closes when none are left. */
+  private remove() {
+    const r = this.list[this.index]
+    if (!r) return
+    this.onRemove(r.tid)
+    if (!this.list.length) return this.hide()
+    this.index = Math.min(this.index, this.list.length - 1)
+    this.render()
+  }
+
+  private async copy() {
+    const text = await new Response(this.list[this.index]!.file).text()
+    try {
+      await navigator.clipboard.writeText(text)
+      toast('Copied')
+    } catch {
+      toast('Copying is blocked here. Select the text and copy it instead.')
+    }
   }
 
   private async save(files: File[]) {
@@ -119,7 +158,7 @@ export class Viewer {
   }
 
   private trap(e: KeyboardEvent) {
-    const items = [...this.el.querySelectorAll<HTMLElement>('button:not([hidden]), video, audio')]
+    const items = [...this.el.querySelectorAll<HTMLElement>('button:not([hidden]), a:not([hidden]), video, audio')]
     if (!items.length) return
     const first = items[0]!
     const last = items[items.length - 1]!

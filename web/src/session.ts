@@ -11,6 +11,8 @@ import { Transfers, validOffer, type Control, type Fling, type Offer, type Previ
 
 export interface Peer { id: number; dev: string; name: string; kind: Kind; direct: boolean }
 export interface Knock { from: number; name: string; pub: string }
+/** What another device's hand is doing: lifting a print, aiming it (at which device), or putting it down. */
+export type HandPhase = 'lift' | 'aim' | 'drop'
 
 export interface SessionEvents {
   peers(list: Peer[]): void
@@ -19,13 +21,14 @@ export interface SessionEvents {
   knock(k: Knock): void
   joined(result: 'ok' | 'denied' | 'bad-code' | 'slow-down' | 'gone'): void
   incoming(from: Peer, offer: Offer): void
+  hand(from: Peer, phase: HandPhase, atMe: boolean): void
   progress(tid: string, done: number, total: number): void
   received(tid: string, file: File): void
   sent(tid: string, ok: boolean, reason?: string): void
   failed(tid: string, reason: string): void
 }
 
-type PeerMsg = Control | { k: 'rtc'; s: RtcSignal } | { k: 'meta'; dev: string; name: string; kind: Kind }
+type PeerMsg = Control | { k: 'rtc'; s: RtcSignal } | { k: 'meta'; dev: string; name: string; kind: Kind } | { k: 'hand'; phase: HandPhase; at?: string }
 
 const KINDS: Kind[] = ['phone', 'tablet', 'laptop', 'desktop']
 
@@ -117,6 +120,11 @@ export class Session {
   }
 
   send(to: number, file: File, fling: Fling, preview?: Preview) { return this.transfers.send(to, file, fling, preview) }
+
+  /** Tells every device what this hand is doing, so they can show it live. `at` is the aimed device. */
+  hand(phase: HandPhase, at?: string) {
+    for (const p of this.peers) this.tell(p.id, { k: 'hand', phase, at })
+  }
 
   private async useRoom(secret: Uint8Array<ArrayBuffer>) {
     this.dropAll()
@@ -222,6 +230,11 @@ export class Session {
     if (!m) return
     switch (m.k) {
       case 'rtc': return this.direct.handle(from, m.s as RtcSignal)
+      case 'hand': {
+        const p = this.peer(from)
+        if (p && (m.phase === 'lift' || m.phase === 'aim' || m.phase === 'drop')) this.on.hand(p, m.phase, m.at === this.me.dev)
+        return
+      }
       case 'meta':
         if (typeof m.name === 'string' && m.name.trim()) this.patch(from, { name: m.name.slice(0, 32) })
         return

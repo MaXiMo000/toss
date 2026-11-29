@@ -1,6 +1,7 @@
 // A photo print that moves on springs: position, rotation, scale, 3D tilt
 // (tx, ty) and "lift" (how far above the desk it floats, shown by its shadow).
 import { animate, Spring } from './motion.ts'
+import type { Preview } from '../transfer.ts'
 import { extOf } from './thumbs.ts'
 
 export interface Pose { x: number; y: number; r: number; s: number; lift: number; tx: number; ty: number }
@@ -24,19 +25,26 @@ export class Card {
   private shown = ''
   private sheen = ''
 
-  constructor(layer: HTMLElement, width: number, name: string, thumb?: string, ratio?: number) {
+  constructor(layer: HTMLElement, width: number, name: string, preview?: Preview) {
+    const thumb = preview?.thumb
+    const ratio = preview?.ratio
     this.thumb = thumb
     // Real shape for pictures, a gentle portrait for everything else; extremes are cropped.
-    this.ratio = thumb && ratio ? Math.min(1.45, Math.max(0.66, ratio)) : 1.2
+    this.ratio = thumb && ratio ? Math.min(1.45, Math.max(0.66, ratio)) : preview?.note !== undefined ? 1.05 : 1.2
     this.el = document.createElement('div')
-    this.el.className = 'card'
+    this.el.className = preview?.note !== undefined ? 'card is-note' : 'card'
     this.shade = document.createElement('div')
     this.shade.className = 'shade'
     const face = document.createElement('div')
     face.className = 'face'
     const photo = document.createElement('div')
     photo.className = 'photo'
-    if (thumb) {
+    if (preview?.note !== undefined) {
+      const note = document.createElement('div')
+      note.className = 'note'
+      note.textContent = preview.note
+      photo.appendChild(note)
+    } else if (thumb) {
       this.img = document.createElement('img')
       this.img.alt = ''
       this.img.draggable = false

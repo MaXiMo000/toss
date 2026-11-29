@@ -11,6 +11,8 @@ const STALL_MS = 30_000
 /** No ack for this long with chunks in flight: resend from the first gap (a path may have dropped them). */
 const NUDGE_MS = 4_000
 export const MAX_FILE = 4 * 1024 ** 3
+/** Characters of a text file shown on its card before the bytes arrive. */
+export const NOTE_PREVIEW = 600
 /** Bytes before the sealed chunk: 4 for the relay's peer id. */
 const HEAD = 4
 
@@ -18,9 +20,9 @@ const HEAD = 4
 export interface Fling { speed: number; spin: number }
 
 /** A small picture of the file and its height/width ratio, so the receiver can show the real shape at once. */
-export interface Preview { thumb: string; ratio: number }
+export interface Preview { thumb?: string; ratio?: number; note?: string }
 
-export interface Offer { k: 'offer'; tid: string; name: string; size: number; type: string; thumb?: string; ratio?: number; fling: Fling }
+export interface Offer { k: 'offer'; tid: string; name: string; size: number; type: string; thumb?: string; ratio?: number; note?: string; fling: Fling }
 export type Control = Offer | { k: 'accept'; tid: string } | { k: 'ack'; tid: string; got: number; low: number } | { k: 'cancel'; tid: string }
 
 export interface Wire {
@@ -64,6 +66,7 @@ export function validOffer(m: Record<string, unknown>): m is Offer & Record<stri
     && typeof m.type === 'string' && m.type.length <= 128
     && (m.thumb === undefined || (typeof m.thumb === 'string' && m.thumb.length < 60_000 && /^data:image\/(jpeg|png|webp);base64,/.test(m.thumb)))
     && (m.ratio === undefined || (typeof m.ratio === 'number' && m.ratio >= 0.2 && m.ratio <= 5))
+    && (m.note === undefined || (typeof m.note === 'string' && m.note.length <= NOTE_PREVIEW))
     && !!f && typeof f.speed === 'number' && typeof f.spin === 'number' && isFinite(f.speed) && isFinite(f.spin)
 }
 
@@ -83,7 +86,7 @@ export class Transfers {
     const o: Out = { tid, to, file, chunks: Math.ceil(file.size / CHUNK), next: 0, acked: 0, low: 0, pumping: false }
     this.outs.set(tid, o)
     this.arm(o, () => this.finishOut(o, false, 'The other device did not answer'))
-    this.wire.control(to, { k: 'offer', tid, name: file.name, size: file.size, type: file.type, thumb: preview?.thumb, ratio: preview?.ratio, fling })
+    this.wire.control(to, { k: 'offer', tid, name: file.name, size: file.size, type: file.type, thumb: preview?.thumb, ratio: preview?.ratio, note: preview?.note, fling })
     return tid
   }
 

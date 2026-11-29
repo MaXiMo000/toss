@@ -188,3 +188,40 @@ export class KnockPrompt {
     this.render()
   }
 }
+
+/** A sheet of paper to write a note or paste a link, which becomes a print in your hand. */
+export class NoteSheet {
+  private readonly el: HTMLElement
+  private readonly text: HTMLTextAreaElement
+  private lastFocus?: Element | null
+
+  constructor(el: HTMLElement, onAdd: (text: string) => void) {
+    this.el = el
+    this.text = $<HTMLTextAreaElement>(el, 'textarea')
+    $(el, 'form').addEventListener('submit', (e) => {
+      e.preventDefault()
+      const v = this.text.value.trim()
+      if (!v) return this.text.focus()
+      onAdd(v)
+      this.text.value = ''
+      this.hide()
+    })
+    $(el, '.cancel').addEventListener('click', () => this.hide())
+    el.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.hide() })
+    el.addEventListener('click', (e) => { if (e.target === el) this.hide() })
+  }
+
+  show() {
+    this.lastFocus = document.activeElement
+    this.el.hidden = false
+    void this.el.offsetWidth
+    this.el.classList.add('open')
+    setTimeout(() => this.text.focus(), 120)
+  }
+
+  hide() {
+    this.el.classList.remove('open')
+    setTimeout(() => { if (!this.el.classList.contains('open')) this.el.hidden = true }, 300)
+    if (this.lastFocus instanceof HTMLElement) this.lastFocus.focus()
+  }
+}

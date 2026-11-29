@@ -84,7 +84,9 @@ encryption APIs on secure pages.
    creates a Docker web service with a health check.
 3. Open the service URL. Set `ORIGIN` if you add a custom domain.
 
-The relay keeps its state in memory, so run a single instance.
+The relay keeps its state in memory, so run a single instance. On Render's
+free plan the service sleeps when idle, so the first visit after a quiet spell
+takes a little longer to load; a paid instance stays awake.
 
 ## Tests
 

@@ -1,6 +1,6 @@
 // Static file serving, security headers and the two small JSON endpoints.
 import { createReadStream } from 'node:fs'
-import { stat } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { extname, join, normalize, sep } from 'node:path'
 import type { Config } from './config.ts'
@@ -11,6 +11,7 @@ const TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.webmanifest': 'application/manifest+json',
   '.woff2': 'font/woff2',
@@ -36,6 +37,8 @@ function securityHeaders(res: ServerResponse, host: string, secure: boolean) {
 export function createHandler(cfg: Config) {
   const root = normalize(cfg.staticDir) + sep
   const iceJson = JSON.stringify({ iceServers: cfg.iceServers })
+  const shell = join(root, 'index.html')
+  let template: Promise<string> | undefined
 
   return async (req: IncomingMessage, res: ServerResponse) => {
     const host = /^[\w.:[\]-]+$/.test(req.headers.host ?? '') ? req.headers.host! : 'localhost'
@@ -69,6 +72,15 @@ export function createHandler(cfg: Config) {
         res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not built yet: run npm run build')
         return
       }
+    }
+    if (file === shell) {
+      // Link previews need absolute URLs, so the page gets the site's own address.
+      template ??= readFile(shell, 'utf8')
+      const site = cfg.origins[0] ?? `${cfg.secure ? 'https' : 'http'}://${host}`
+      const html = (await template).replace(/__SITE__/g, site)
+      res.writeHead(200, { 'Content-Type': TYPES['.html']!, 'Cache-Control': 'no-cache', 'Content-Length': Buffer.byteLength(html) })
+      res.end(req.method === 'HEAD' ? undefined : html)
+      return
     }
     const immutable = file.startsWith(join(root, 'assets') + sep)
     res.writeHead(200, {

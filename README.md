@@ -17,6 +17,8 @@ on that screen. Nothing to install, and everything is end-to-end encrypted.
 - **Works on old and new devices.** Android Chrome 64+, iOS/iPadOS 13+, and
   current desktop browsers. Weak devices switch to a lighter rendering mode
   automatically. Light and dark themes follow the system setting.
+- **Link previews.** Sharing the site in WhatsApp, Telegram, iMessage, X or
+  Slack shows a picture card with the title and description.
 - **Two ways to connect.** Scan the QR code with the other device's camera, or
   type a 6-digit code that the first device must approve.
 - **Fast when possible, reliable always.** Devices talk directly over WebRTC
@@ -37,7 +39,7 @@ opaque group id and encrypted bytes, and stores nothing.
 server/        Node server: static files, security headers, WebSocket relay
   main.ts      entry point
   config.ts    environment settings
-  http.ts      static files and /health, /config
+  http.ts      static files, link-preview tags, /health and /config
   relay.ts     rooms, join codes, frame forwarding, abuse limits
   limits.ts    rate and connection limiters
 shared/        wire protocol shared by server and browser
@@ -49,7 +51,7 @@ web/           the browser app (Vite)
   src/session.ts    devices in the group and their messages
   src/device.ts     device name, kind and saved group
   src/ui/           desk, prints, devices, invite, viewer
-test/          node:test suites for the relay, transfers, crypto and config
+test/          node:test suites for the relay, transfers, crypto, config and HTTP
 ```
 
 ## Setup

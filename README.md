@@ -79,6 +79,10 @@ encryption APIs on secure pages.
 
 ## Deploy on Render
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/MaXiMo000/toss)
+
+Or by hand:
+
 1. Push this repository to GitHub.
 2. In Render, choose **New → Blueprint** and pick the repository. `render.yaml`
    creates a Docker web service with a health check.

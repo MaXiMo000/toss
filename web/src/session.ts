@@ -45,7 +45,7 @@ export class Session {
     this.on = on
     this.me = identity()
     this.link = new Link({
-      open: () => { this.on.online(true); void this.hello() },
+      open: () => void this.hello(),
       close: () => { this.on.online(false); this.dropAll() },
       msg: (m) => void this.onServer(m),
       frame: (from, payload) => void this.transfers.onFrame(from, payload),
@@ -136,6 +136,8 @@ export class Session {
         this.dropAll()
         this.myId = m.id
         for (const p of m.peers) await this.addPeer(p.id, p.meta)
+        // Online means "in the room": the server only issues join codes to members.
+        this.on.online(true)
         return
       case 'join':
         await this.addPeer(m.id, m.meta)

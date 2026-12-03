@@ -3,12 +3,15 @@
 // air. It bounces off the side walls. Out of the top of your screen it flies
 // to the device it was heading for (or a random other player), and comes out
 // of your device on their screen, mirrored, as if you faced each other across
-// a table. Let it fall off the bottom of your screen and that's a drop.
+// a table. Let it fall off the bottom of your screen and that's a drop: the
+// player who threw it to you scores, and the first to WIN points wins. On a
+// phone, swinging the phone hits the ball too.
 import type { GameEvent } from '../game.ts'
-import { MAX_SPEED, MAX_SPIN } from '../game.ts'
+import { MAX_SPEED, MAX_SPIN, WIN } from '../game.ts'
 import type { Peer } from '../session.ts'
 import { buzz, play, unlock } from './feel.ts'
 import { animate } from './motion.ts'
+import { askForMotion, motionReady, watchSwing, type Swing } from './swing.ts'
 
 export interface CourtEvents {
   send(e: GameEvent): void
@@ -44,6 +47,10 @@ export class Court {
   private rally = 0
   private best = 0
   private holder?: string
+  /** Who threw the ball to this screen; they score if it's dropped here. */
+  private lastFrom?: string
+  private scores = new Map<string, number>()
+  private stopSwing?: () => void
   private pending?: { to: string; timer: ReturnType<typeof setTimeout> }
   private samples: { t: number; x: number; y: number }[] = []
   private lastHit = 0
@@ -72,7 +79,12 @@ export class Court {
 
     // Mouse users can hit without clicking: moving through the ball is a swipe.
     el.addEventListener('pointermove', (e) => this.track(e))
-    el.addEventListener('pointerdown', (e) => { unlock(); this.samples = []; this.track(e) })
+    el.addEventListener('pointerdown', (e) => {
+      unlock()
+      if (e.pointerType === 'touch') { askForMotion(); this.armSwing() }
+      this.samples = []
+      this.track(e)
+    })
     addEventListener('resize', () => this.measure())
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.open) this.close() })
   }
@@ -85,7 +97,9 @@ export class Court {
     this.el.hidden = false
     this.measure()
     this.on.opened(true)
-    this.on.send({ t: 'in' })
+    this.on.send({ t: 'in', score: this.scoreOf(this.me) })
+    this.armSwing()
+    this.board()
     if (this.holder && this.holder !== this.me) {
       this.await(this.holder)
     } else if (!this.on.targets().length) {
@@ -104,6 +118,8 @@ export class Court {
     if (!this.open) return
     this.open = false
     this.stop?.()
+    this.stopSwing?.()
+    this.stopSwing = undefined
     this.el.hidden = true
     this.on.opened(false)
     // Leaving with the ball passes it, gently, to someone still playing.
@@ -122,12 +138,16 @@ export class Court {
   event(from: Peer, e: GameEvent) {
     if (e.t === 'in' || e.t === 'here') {
       this.players.add(from.dev)
-      if (e.t === 'in' && this.open) this.on.send({ t: 'here', holding: this.holder === this.me })
+      this.scores.set(from.dev, e.score)
+      if (e.t === 'in' && this.open) this.on.send({ t: 'here', holding: this.holder === this.me, score: this.scoreOf(this.me) })
       if (e.t === 'here' && e.holding) this.yieldTo(from.dev)
+      this.board()
       return
     }
     if (e.t === 'out') {
       this.players.delete(from.dev)
+      this.scores.delete(from.dev)
+      this.board()
       return
     }
     this.players.add(from.dev)
@@ -150,7 +170,8 @@ export class Court {
     // A miss: they serve next.
     this.noteRally(e.rally)
     this.yieldTo(from.dev)
-    this.say(`${from.name} dropped it`, `Rally ${e.rally}`)
+    const won = this.point(e.by)
+    this.say(won ?? `${from.name} dropped it`, e.by === this.me ? 'Your point' : `Rally ${e.rally}`)
   }
 
   /**
@@ -168,7 +189,8 @@ export class Court {
   /** The device list changed: if whoever had the ball is gone, someone picks it up. */
   peersChanged() {
     const others = this.on.targets().map((t) => t.peer.dev)
-    for (const p of this.players) if (!others.includes(p)) this.players.delete(p)
+    for (const p of this.players) if (!others.includes(p)) { this.players.delete(p); this.scores.delete(p) }
+    this.board()
     if (!this.holder || this.holder === this.me || others.includes(this.holder)) return
     this.holder = undefined
     this.on.ballWith(undefined)
@@ -186,11 +208,13 @@ export class Court {
     this.b.y = this.H * 0.7
     this.b.vx = this.b.vy = this.b.spin = 0
     this.rally = 0
+    this.lastFrom = undefined
     this.history = []
-    this.say(this.on.targets().length ? 'Your serve' : 'Practice', 'Swipe through the ball')
+    const how = this.stopSwing ? 'Swipe the ball or swing your phone' : 'Swipe through the ball'
+    this.say(this.on.targets().length ? 'Your serve' : 'Practice', how)
     this.el.classList.add('mine')
     // Tell the others, so two simultaneous serves settle on one ball.
-    if (this.players.size) this.on.send({ t: 'here', holding: true })
+    if (this.players.size) this.on.send({ t: 'here', holding: true, score: this.scoreOf(this.me) })
   }
 
   private await(dev: string) {
@@ -210,6 +234,7 @@ export class Court {
     this.b.vy = Math.abs(e.vy) * this.H
     this.b.spin = e.spin
     this.rally = e.rally
+    this.lastFrom = from.dev
     this.state = 'play'
     this.holder = this.me
     this.history = []
@@ -226,10 +251,12 @@ export class Court {
     play('trash')
     buzz([20, 40, 20])
     this.noteRally(this.rally)
-    this.say('Dropped it', `Rally ${this.rally}`)
-    if (this.on.targets().length) this.on.send({ t: 'miss', rally: this.rally })
+    const by = this.lastFrom
+    if (this.on.targets().length) this.on.send({ t: 'miss', rally: this.rally, by })
+    const won = this.point(by)
+    this.say(won ?? 'Dropped it', by ? `Point to ${this.nameOf(by)}` : `Rally ${this.rally}`)
     this.rally = 0
-    setTimeout(() => { if (this.open && this.state === 'down') this.serve() }, 1200)
+    setTimeout(() => { if (this.open && this.state === 'down') this.serve() }, won ? 2400 : 1200)
   }
 
   /** The ball left the top of the screen: hand it to the device it was heading for. */
@@ -300,21 +327,37 @@ export class Court {
     if (segmentDistance(prev, p, { x: this.b.x, y: this.b.y }) > reach) return
     const a = this.samples[0]!
     const dt = Math.max(0.012, (p.t - a.t) / 1000)
-    let vx = (p.x - a.x) / dt
-    let vy = (p.y - a.y) / dt
+    const vx = (p.x - a.x) / dt
+    const vy = (p.y - a.y) / dt
     const speed = Math.hypot(vx, vy)
     if (speed < 220) return
     // A serve has to go up the table.
     if (this.state === 'serve' && vy > -80) return
+    this.hit(vx / speed, vy / speed, speed, curl(this.samples))
+  }
+
+  /** A swing of the phone hits the ball up the table when it's on its way to you. */
+  private swing(m: Swing) {
+    const now = performance.now()
+    if (now - this.lastHit < 300) return
+    if (this.state !== 'serve' && !(this.state === 'play' && this.b.vy > 0 && this.b.y > this.H * 0.25)) return
+    const side = clamp(m.side, -0.6, 0.6)
+    this.hit(side, -Math.sqrt(1 - side * side), this.H * 1.4, -m.twist * 0.6)
+  }
+
+  private armSwing() {
+    if (this.open && !this.stopSwing && motionReady()) this.stopSwing = watchSwing((m) => this.swing(m))
+  }
+
+  /** Sends the ball off in direction (dx, dy) at about `speed` px/s, with spin. */
+  private hit(dx: number, dy: number, speed: number, spin: number) {
     // Faster as the rally grows, within limits that stay playable.
     const s = clamp(speed, this.H * 0.75, this.H * Math.min(MAX_SPEED, 1.6 + this.rally * 0.05))
-    vx = (vx / speed) * s
-    vy = (vy / speed) * s
-    this.b.vx = vx
-    this.b.vy = vy
-    this.b.spin = clamp(curl(this.samples), -MAX_SPIN, MAX_SPIN)
+    this.b.vx = dx * s
+    this.b.vy = dy * s
+    this.b.spin = clamp(spin, -MAX_SPIN, MAX_SPIN)
     this.state = 'play'
-    this.lastHit = p.t
+    this.lastHit = performance.now()
     this.rally++
     this.squash = 1
     this.say(`Rally ${this.rally}`, this.rally > this.best && this.best ? 'New best!' : '')
@@ -350,6 +393,48 @@ export class Court {
       t.style.opacity = h && fast ? String(0.22 - i * 0.04) : '0'
       if (h) t.style.transform = `translate3d(${(h.x - this.r).toFixed(1)}px,${(h.y - this.r).toFixed(1)}px,0) scale(${(1 - i * 0.12).toFixed(2)})`
     })
+  }
+
+  // ---- score ----
+
+  private scoreOf(dev: string) { return this.scores.get(dev) ?? 0 }
+
+  private nameOf(dev: string) {
+    return dev === this.me ? 'you' : this.on.targets().find((t) => t.peer.dev === dev)?.peer.name ?? 'someone'
+  }
+
+  /** Gives `by` a point. Returns the headline if that won the game (and starts a new one). */
+  private point(by: string | undefined) {
+    if (!by) return undefined
+    const n = this.scoreOf(by) + 1
+    this.scores.set(by, n)
+    let won: string | undefined
+    if (n >= WIN) {
+      won = by === this.me ? 'You win!' : `${this.nameOf(by)} wins`
+      this.scores.clear()
+      play(by === this.me ? 'catch' : 'land')
+      buzz(by === this.me ? [30, 60, 30, 60, 60] : 30)
+    }
+    this.board()
+    return won
+  }
+
+  /** The scoreboard: you and everyone else playing, first to WIN. */
+  private board() {
+    const el = $(this.el, '.board')
+    el.textContent = ''
+    if (!this.players.size) return
+    for (const dev of [this.me, ...this.players]) {
+      const b = document.createElement('b')
+      if (dev === this.me) b.className = 'you'
+      const name = document.createElement('span')
+      name.textContent = dev === this.me ? 'You' : this.nameOf(dev)
+      b.append(name, ` ${this.scoreOf(dev)}`)
+      el.append(b)
+    }
+    const goal = document.createElement('small')
+    goal.textContent = `First to ${WIN}`
+    el.append(goal)
   }
 
   private noteRally(n: number) {

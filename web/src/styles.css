@@ -491,6 +491,15 @@ h1, h2, p { margin: 0; }
 }
 .court .call { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .court .sub { margin-top: 4px; min-height: 1.3em; font-size: 15px; color: var(--soft); }
+.court .board {
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 6px 14px;
+  margin-top: 10px; font-size: 14px; color: var(--soft); font-variant-numeric: tabular-nums;
+}
+.court .board:empty { display: none; }
+.court .board b { font-weight: 700; }
+.court .board b span { font-weight: 500; }
+.court .board .you { color: var(--ink); }
+.court .board small { font-size: 12px; }
 .court .done {
   position: absolute; right: 16px; bottom: calc(22px + env(safe-area-inset-bottom));
   height: 38px; padding: 0 16px; border-radius: 19px; border: 1px solid var(--line);

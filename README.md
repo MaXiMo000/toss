@@ -16,8 +16,10 @@ on that screen. Nothing to install, and everything is end-to-end encrypted.
   any number of devices. Swipe through the ball to hit it: it keeps your speed
   and angle, a curved swipe puts spin on it so it bends, and it bounces off the
   walls. It flies to the device you aimed at, or to a random other player, and
-  comes out of your device on their screen. Let it drop off the bottom and the
-  next serve is yours. Your best rally is remembered.
+  comes out of your device on their screen. On a phone you can also swing the
+  phone to hit it (twist your wrist for spin). Drop it off the bottom and
+  whoever threw it to you scores; first to 11 wins. Your best rally is
+  remembered.
 - **Android share menu.** Tap "Add to share menu" (or install Toss from
   Chrome's menu). Then share photos, files or links from any app, pick Toss,
   and they're in your hand ready to throw. Shared items stay on the phone until
@@ -77,7 +79,7 @@ web/           the browser app (Vite)
   src/game.ts       paper-ball game messages and their validation
   src/device.ts     device name, kind and saved group
   src/ui/           desk, prints, devices, invite, viewer, sound, phone swing,
-                    and court.ts (the game: ball physics and swipe hits)
+                    and court.ts (the game: ball physics, hits and score)
 test/          node:test suites for the relay, transfers, crypto, config, HTTP and ball physics
 ```
 

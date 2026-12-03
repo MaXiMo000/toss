@@ -46,6 +46,8 @@ interface Rules {
   canStart(): boolean
   /** Decide what happens when the print is let go (or thrown by a swing). */
   release(m: Motion, device: Device | undefined, off: boolean): void
+  /** A device this print can't be thrown to: a received print never goes back to its sender. */
+  not?: string
 }
 interface Rate { start: number; dev?: string }
 
@@ -337,6 +339,9 @@ export class Stage {
     let started = 0
     let active = -1
     let stopSwing = () => {}
+    const reachable = () => [...this.devices.values()].filter((d) => d.peer.dev !== rules.not)
+    /** Devices this print may go to, fixed for the length of one drag. */
+    let targets: Device[] = []
 
     const local = (e: { clientX: number; clientY: number }) => {
       const r = this.root.getBoundingClientRect()
@@ -358,9 +363,11 @@ export class Stage {
       el.classList.remove('held')
       this.root.classList.remove('lifting')
       const pose = c.pose
-      const near = this.deviceNear(pose)
+      // Fresh here: a device may have left during the drag.
+      const now = reachable()
+      const near = this.deviceNear(pose, now)
       const minFlick = coarse() ? 600 : 420
-      const device = near ?? (m.speed > minFlick ? this.aim(pose, m.v) : undefined)
+      const device = near ?? (m.speed > minFlick ? this.aim(pose, m.v, now) : undefined)
       // Only downward or sideways flicks leave the table; a missed throw upward comes back.
       const off = !device && m.speed > minFlick && m.v.y > -Math.abs(m.v.x) * 0.5 && this.leaves(pose, m.v)
       this.setAim(undefined)
@@ -394,11 +401,12 @@ export class Stage {
       play('lift')
       buzz(8)
       this.on.hand('lift')
-      if (e.pointerType === 'touch' && this.devices.size) {
+      targets = reachable()
+      if (e.pointerType === 'touch' && targets.length) {
         askForMotion()
         // Swinging the phone throws the held print at the aimed (or last used) device.
         stopSwing = watchSwing(() => {
-          const d = this.aimed ?? this.devices.get(this.lastTarget ?? '') ?? this.devices.values().next().value as Device | undefined
+          const d = this.aimed ?? targets.find((q) => q.peer.dev === this.lastTarget) ?? targets[0]
           if (!d || performance.now() - started < 120) return
           const pose = c.pose
           const len = Math.hypot(d.x - pose.x, d.y - pose.y) || 1
@@ -428,7 +436,7 @@ export class Stage {
       c.sp.ty.target = clamp(-v.y * 0.016, 22)
       const drift = { x: p.x - origin.x, y: p.y - origin.y }
       const pose = c.pose
-      const d = this.deviceNear(pose) ?? (Math.hypot(drift.x, drift.y) > 28 ? this.aim(pose, drift) : undefined)
+      const d = this.deviceNear(pose, targets) ?? (Math.hypot(drift.x, drift.y) > 28 ? this.aim(pose, drift, targets) : undefined)
       if (d !== this.aimed) {
         this.setAim(d)
         this.on.hand('aim', d?.peer.dev)
@@ -466,10 +474,10 @@ export class Stage {
   }
 
   /** A device whose body the print is held over (dropping counts as sending). */
-  private deviceNear(p: { x: number; y: number }) {
+  private deviceNear(p: { x: number; y: number }, devices: Device[]) {
     let best: Device | undefined
     let bestD = DROP_RADIUS
-    for (const d of this.devices.values()) {
+    for (const d of devices) {
       const dist = Math.hypot(d.x - p.x, d.y - p.y)
       if (dist < bestD) { bestD = dist; best = d }
     }
@@ -477,12 +485,12 @@ export class Stage {
   }
 
   /** The device a motion points at: smallest angle between the motion and the device. */
-  private aim(from: { x: number; y: number }, v: { x: number; y: number }): Device | undefined {
-    const limit = this.devices.size === 1 ? 70 : 38
+  private aim(from: { x: number; y: number }, v: { x: number; y: number }, devices: Device[]): Device | undefined {
+    const limit = devices.length === 1 ? 70 : 38
     let best: Device | undefined
     let bestAngle = limit
     const sv = Math.hypot(v.x, v.y) || 1
-    for (const d of this.devices.values()) {
+    for (const d of devices) {
       const dx = d.x - from.x
       const dy = d.y - from.y
       const cos = (dx * v.x + dy * v.y) / ((Math.hypot(dx, dy) || 1) * sv)
@@ -632,6 +640,7 @@ export class Stage {
     card.el.tabIndex = 0
     card.el.setAttribute('aria-label', `${offer.name} from ${from.name}. Open it, throw it to another device, or flick it off the table to remove it.`)
     this.grab(card, {
+      not: from.dev,
       canStart: () => this.pile.includes(land),
       release: (m, device, off) => {
         if (device && land.ready) {

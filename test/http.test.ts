@@ -28,3 +28,16 @@ test('the app shell carries absolute link-preview URLs for the configured site',
     await rm(dir, { recursive: true })
   }
 })
+
+test('a share that reaches the server opens the app instead of failing', async () => {
+  const cfg = loadConfig({ STATIC_DIR: tmpdir() })
+  const server = createServer((req, res) => void createHandler(cfg)(req, res))
+  await new Promise<void>((r) => server.listen(0, r))
+  try {
+    const res = await fetch(`http://localhost:${(server.address() as AddressInfo).port}/share`, { method: 'POST', body: 'x', redirect: 'manual' })
+    assert.equal(res.status, 303)
+    assert.equal(res.headers.get('location'), '/')
+  } finally {
+    server.close()
+  }
+})

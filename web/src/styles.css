@@ -257,8 +257,11 @@ h1, h2, p { margin: 0; }
 }
 .hand-actions {
   position: absolute; left: 0; right: 0; top: calc(var(--hand-y) + var(--ch) / 2 + 52px);
-  display: flex; justify-content: center; gap: 8px;
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 0 16px;
 }
+/* Without the hint line above, the buttons move up so two rows still fit on a phone. */
+.stage:not(.holding) .hand-actions { top: calc(var(--hand-y) + var(--ch) / 2 + 16px); }
+.holding .write, .holding .install { display: none; }
 .hand-actions button {
   height: 36px; padding: 0 16px; border-radius: 18px; border: 1px solid var(--line);
   background: none; font-size: 14px; font-weight: 600;

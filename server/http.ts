@@ -43,6 +43,13 @@ export function createHandler(cfg: Config) {
   return async (req: IncomingMessage, res: ServerResponse) => {
     const host = /^[\w.:[\]-]+$/.test(req.headers.host ?? '') ? req.headers.host! : 'localhost'
     securityHeaders(res, host, cfg.secure)
+    // Shares are handled on the device by the service worker. If it isn't running yet,
+    // the share still opens the app instead of an error page (the shared data is not kept).
+    if (req.method === 'POST' && req.url?.split('?')[0] === '/share') {
+      req.resume()
+      res.writeHead(303, { Location: '/' }).end()
+      return
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD' }).end()
       return

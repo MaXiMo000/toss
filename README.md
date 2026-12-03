@@ -18,6 +18,10 @@ on that screen. Nothing to install, and everything is end-to-end encrypted.
   walls. It flies to the device you aimed at, or to a random other player, and
   comes out of your device on their screen. Let it drop off the bottom and the
   next serve is yours. Your best rally is remembered.
+- **Android share menu.** Tap "Add to share menu" (or install Toss from
+  Chrome's menu). Then share photos, files or links from any app, pick Toss,
+  and they're in your hand ready to throw. Shared items stay on the phone until
+  the app opens, and are cleared right after.
 - **Throw with your phone.** Hold a print and swing the phone toward the other
   device, like throwing a card. (iPhone asks for motion access once.)
 - **Live hands.** When someone lifts a print on another device, you see it
@@ -64,6 +68,7 @@ server/        Node server: static files, security headers, WebSocket relay
   limits.ts    rate and connection limiters
 shared/        wire protocol shared by server and browser
 web/           the browser app (Vite)
+  public/sw.js      service worker: receives Android share-menu shares
   src/crypto.ts     group secrets, AES-GCM, ECDH code handover
   src/link.ts       WebSocket to the relay with reconnects
   src/direct.ts     WebRTC data channels

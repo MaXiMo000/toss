@@ -270,6 +270,51 @@ function start() {
   void session.start().then(() => {
     if (!session.list().length) invite.show(false)
   })
+
+  // ---- Android share menu: install the app, then pick up whatever was shared to it ----
+
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
+  void takeShared()
+  let installEvent: (Event & { prompt(): Promise<void> }) | undefined
+  const installBtn = $<HTMLButtonElement>('.install')
+  addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault()
+    installEvent = e as typeof installEvent
+    installBtn.hidden = false
+  })
+  addEventListener('appinstalled', () => {
+    installBtn.hidden = true
+    toast('Toss is in your share menu now')
+  })
+  installBtn.addEventListener('click', () => {
+    installBtn.hidden = true
+    void installEvent?.prompt()
+  })
+
+  /** Files the service worker kept from a share become prints in the hand. */
+  async function takeShared() {
+    if (!new URLSearchParams(location.search).has('shared') || !('caches' in window)) return
+    history.replaceState(null, '', location.pathname + location.hash)
+    const cache = await caches.open('toss-share')
+    const files: File[] = []
+    for (const req of await cache.keys()) {
+      const res = await cache.match(req)
+      if (!res) continue
+      if (new URL(req.url).pathname === '/share/text') {
+        const text = (await res.text()).trim()
+        if (text) files.push(noteFile(text))
+        continue
+      }
+      const blob = await res.blob()
+      let name = 'file'
+      try { name = decodeURIComponent(res.headers.get('X-Name') ?? 'file') } catch { /* keep the default */ }
+      files.push(new File([blob], name, { type: blob.type }))
+    }
+    await caches.delete('toss-share')
+    if (!files.length) return
+    await addFiles(files)
+    toast(files.length === 1 ? 'Ready to throw' : `${files.length} ready to throw`)
+  }
 }
 
 /** Text becomes a small .txt file named after its first words. */

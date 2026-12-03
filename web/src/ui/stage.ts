@@ -192,6 +192,16 @@ export class Stage {
     return undefined
   }
 
+  /** Where each other device stands on this screen, for aiming the ball. */
+  targets() { return [...this.devices.values()].map((d) => ({ peer: d.peer, x: d.x, y: d.y })) }
+
+  /** Marks which device has the ball, and flashes the one that just caught or threw it. */
+  ballWith(dev: string | undefined, flash = false) {
+    for (const d of this.devices.values()) d.el.classList.toggle('has-ball', d.peer.dev === dev)
+    const d = dev ? this.devices.get(dev) : undefined
+    if (d && flash) this.flash(d)
+  }
+
   /** Highlights the device files are being dragged over (from outside the page). */
   hover(peer: Peer | undefined) { this.setAim(peer && this.devices.get(peer.dev)) }
 
@@ -238,7 +248,12 @@ export class Stage {
       this.grab(c, {
         canStart: () => this.hand[0] === it,
         release: (m, device, off) => {
-          if (device) return this.throwHand(it, device, m.v)
+          if (device) {
+            // One flick sends the whole hand: the rest follow the first print in.
+            this.throwHand(it, device, m.v)
+            if (this.hand.length) setTimeout(() => this.throwAll(device), 140)
+            return
+          }
           if (off) {
             this.hand.splice(this.hand.indexOf(it), 1)
             this.flyOff(c, m.v)

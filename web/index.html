@@ -31,6 +31,7 @@
       <span class="sr">This device's name</span>
       <input class="me-name" maxlength="32" autocomplete="off" spellcheck="false">
     </label>
+    <button class="play icon-btn" type="button" aria-label="Play paper ball"></button>
     <button class="sound icon-btn" type="button"></button>
     <button class="add" type="button" aria-label="Add a device"><span class="add-icon"></span><span class="add-text">Add device</span></button>
   </header>
@@ -56,6 +57,13 @@
       </div>
     </div>
     <input class="file" type="file" multiple hidden>
+
+    <section class="court" hidden aria-label="Paper ball game">
+      <div class="score" aria-live="polite"><p class="call"></p><p class="sub"></p></div>
+      <i class="ball-shadow"></i>
+      <i class="ball" aria-hidden="true"></i>
+      <button class="done" type="button">Done</button>
+    </section>
   </main>
 
   <section class="invite" hidden aria-labelledby="invite-title">

@@ -4,7 +4,8 @@ import './styles.css'
 import { Session } from './session.ts'
 import { MAX_FILE, type Preview } from './transfer.ts'
 import { isMuted, setMuted, unlock } from './ui/feel.ts'
-import { closeIcon, plusIcon, soundOffIcon, soundOnIcon } from './ui/icons.ts'
+import { Court } from './ui/court.ts'
+import { ballIcon, closeIcon, plusIcon, soundOffIcon, soundOnIcon } from './ui/icons.ts'
 import { Invite, KnockPrompt, NoteSheet } from './ui/invite.ts'
 import { Stage, type HandItem } from './ui/stage.ts'
 import { linkIn, thumbnail } from './ui/thumbs.ts'
@@ -76,6 +77,7 @@ function start() {
       // Wait out brief reconnects before putting the invite back in the middle of the table.
       if (!list.length) aloneTimer = setTimeout(() => { if (!session.list().length) invite.show(false) }, 1500)
       else if (invite.docked) invite.hide()
+      court.peersChanged()
       updateHint()
     },
     online(on) {
@@ -91,6 +93,10 @@ function start() {
       stage.arrive(offer.tid, from, offer)
     },
     hand: (from, phase, atMe) => stage.peerHand(from, phase, atMe),
+    game(from, e) {
+      if (e.t === 'ball' && e.to === session.me.dev && !court.isOpen) toast(`${from.name} threw you the ball`)
+      court.event(from, e)
+    },
     progress: (tid, done, total) => stage.progress(tid, done, total),
     received(tid, file) {
       const n = names.get(tid)
@@ -140,6 +146,19 @@ function start() {
     },
     hand: (phase, at) => session.hand(phase, at),
   })
+
+  const court = new Court($('.court'), session.me.dev, {
+    send: (e) => session.game(e),
+    targets: () => stage.targets(),
+    ballWith: (dev, flash) => stage.ballWith(dev, flash),
+    opened(open) {
+      document.body.classList.toggle('playing', open)
+      $('.play').setAttribute('aria-pressed', String(open))
+      if (!open) stage.ballWith(undefined)
+    },
+  })
+  $('.play').innerHTML = ballIcon
+  $('.play').addEventListener('click', () => (court.isOpen ? court.close() : court.show()))
 
   invite = new Invite($('.invite'), session)
   knocks = new KnockPrompt($('.knock'), session)

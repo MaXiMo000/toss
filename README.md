@@ -10,6 +10,14 @@ on that screen. Nothing to install, and everything is end-to-end encrypted.
   a device, or drag it onto the device, and it flies into that device's screen.
   The device you point at lights up before you let go. Tap a device to send your
   whole hand, or drop files from your computer straight onto a device.
+- **Whole hand, full quality.** One flick sends every picked file, one after
+  another. Files travel byte for byte: photos and videos are never re-compressed.
+- **Paper ball.** Tap the ball button and play catch across your screens with
+  any number of devices. Swipe through the ball to hit it: it keeps your speed
+  and angle, a curved swipe puts spin on it so it bends, and it bounces off the
+  walls. It flies to the device you aimed at, or to a random other player, and
+  comes out of your device on their screen. Let it drop off the bottom and the
+  next serve is yours. Your best rally is remembered.
 - **Throw with your phone.** Hold a print and swing the phone toward the other
   device, like throwing a card. (iPhone asks for motion access once.)
 - **Live hands.** When someone lifts a print on another device, you see it
@@ -61,9 +69,11 @@ web/           the browser app (Vite)
   src/direct.ts     WebRTC data channels
   src/transfer.ts   chunked, flow-controlled transfers
   src/session.ts    devices in the group and their messages
+  src/game.ts       paper-ball game messages and their validation
   src/device.ts     device name, kind and saved group
-  src/ui/           desk, prints, devices, invite, viewer, sound, phone swing
-test/          node:test suites for the relay, transfers, crypto, config and HTTP
+  src/ui/           desk, prints, devices, invite, viewer, sound, phone swing,
+                    and court.ts (the game: ball physics and swipe hits)
+test/          node:test suites for the relay, transfers, crypto, config, HTTP and ball physics
 ```
 
 ## Setup
@@ -109,7 +119,7 @@ takes a little longer to load; a paid instance stays awake.
 ## Tests
 
 ```bash
-npm test           # relay, transfer engine, crypto and config
+npm test           # relay, transfer engine, crypto, config, HTTP and game
 npm run typecheck
 ```
 

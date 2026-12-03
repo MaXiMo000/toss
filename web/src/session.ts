@@ -6,6 +6,7 @@ import {
 } from './crypto.ts'
 import { identity, loadSecret, saveName, saveSecret, type Identity, type Kind } from './device.ts'
 import { Direct, type RtcSignal } from './direct.ts'
+import { validGameEvent, type GameEvent } from './game.ts'
 import { Link } from './link.ts'
 import { Transfers, validOffer, type Control, type Fling, type Offer, type Preview } from './transfer.ts'
 
@@ -22,13 +23,14 @@ export interface SessionEvents {
   joined(result: 'ok' | 'denied' | 'bad-code' | 'slow-down' | 'gone'): void
   incoming(from: Peer, offer: Offer): void
   hand(from: Peer, phase: HandPhase, atMe: boolean): void
+  game(from: Peer, e: GameEvent): void
   progress(tid: string, done: number, total: number): void
   received(tid: string, file: File): void
   sent(tid: string, ok: boolean, reason?: string): void
   failed(tid: string, reason: string): void
 }
 
-type PeerMsg = Control | { k: 'rtc'; s: RtcSignal } | { k: 'meta'; dev: string; name: string; kind: Kind } | { k: 'hand'; phase: HandPhase; at?: string }
+type PeerMsg = Control | { k: 'rtc'; s: RtcSignal } | { k: 'meta'; dev: string; name: string; kind: Kind } | { k: 'hand'; phase: HandPhase; at?: string } | { k: 'game'; e: GameEvent }
 
 const KINDS: Kind[] = ['phone', 'tablet', 'laptop', 'desktop']
 
@@ -124,6 +126,11 @@ export class Session {
   /** Tells every device what this hand is doing, so they can show it live. `at` is the aimed device. */
   hand(phase: HandPhase, at?: string) {
     for (const p of this.peers) this.tell(p.id, { k: 'hand', phase, at })
+  }
+
+  /** Game events go to everyone, so every screen knows who has the ball. */
+  game(e: GameEvent) {
+    for (const p of this.peers) this.tell(p.id, { k: 'game', e })
   }
 
   private async useRoom(secret: Uint8Array<ArrayBuffer>) {
@@ -233,6 +240,11 @@ export class Session {
       case 'hand': {
         const p = this.peer(from)
         if (p && (m.phase === 'lift' || m.phase === 'aim' || m.phase === 'drop')) this.on.hand(p, m.phase, m.at === this.me.dev)
+        return
+      }
+      case 'game': {
+        const p = this.peer(from)
+        if (p && validGameEvent(m.e)) this.on.game(p, m.e)
         return
       }
       case 'meta':

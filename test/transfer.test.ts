@@ -80,3 +80,13 @@ test('room secrets: same secret, same room; code handover round-trips', async ()
   const other = await openRoom(newSecret())
   await assert.rejects(unsealJson(other.key, await sealJson(r1.key, 1)))
 })
+
+test('game events are validated', async () => {
+  const { validGameEvent } = await import('../web/src/game.ts')
+  assert.ok(validGameEvent({ t: 'ball', to: 'abcd', vx: 0.5, vy: -1.2, spin: 2, rally: 3 }))
+  assert.ok(validGameEvent({ t: 'miss', rally: 0 }))
+  assert.ok(!validGameEvent({ t: 'ball', to: 'abcd', vx: 99, vy: 0, spin: 0, rally: 1 }))
+  assert.ok(!validGameEvent({ t: 'ball', to: 'abcd', vx: NaN, vy: 0, spin: 0, rally: 1 }))
+  assert.ok(!validGameEvent({ t: 'got', rally: -1 }))
+  assert.ok(!validGameEvent({ t: 'reset' }))
+})
